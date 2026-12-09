@@ -1,0 +1,38 @@
+# ClubJapo: avisa si llega un cambio a la rama de producción sin un PR fusionado.
+# No bloquea (GitHub Free no permite reglas en repos privados): deja un issue abierto.
+name: Aviso de push sin PR
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comprobar que cada commit nuevo viene de un PR fusionado
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const branch = context.ref.replace('refs/heads/', '');
+            const commits = context.payload.commits || [];
+            const sinPr = [];
+            for (const c of commits) {
+              const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({ owner, repo, commit_sha: c.id });
+              if (!prs.some(p => p.merged_at && p.base.ref === branch)) sinPr.push(c);
+            }
+            if (context.payload.forced) sinPr.push({ id: context.payload.after, message: '(push forzado)', author: { name: context.actor } });
+            if (sinPr.length === 0) { core.info('Todo viene de PRs fusionados.'); return; }
+            const lista = sinPr.map(c => `- ${c.id.slice(0, 7)} ${c.message.split('\n')[0]} (${c.author?.name || ''})`).join('\n');
+            await github.rest.issues.create({
+              owner, repo,
+              title: `Push a ${branch} sin PR por ${context.actor}`,
+              body: `Han entrado en \`${branch}\` cambios que no vienen de un PR fusionado:\n\n${lista}\n\nRegla 3 de AGENTS.md: rama, PR y merge. Revisa si hay que revertirlos o llevarlos a un PR.\n\nRun: ${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`,
+            });
+            core.warning(`Commits sin PR:\n${lista}`);
