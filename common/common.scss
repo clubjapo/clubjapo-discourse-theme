@@ -1467,3 +1467,14 @@ h1, h2, h3, h4 {
 .mobile-view #cj-cookie-reopen {
   bottom: 72px;
 }
+
+// Con el editor abierto (o minimizado abajo), el botón flotante «Nuevo tema»
+// (.navigation-controls, z-index 900) y el de «Cookies» quedaban encima de los
+// botones del editor («Crear tema», «Descartar», barra de herramientas).
+// Mientras el editor no esté cerrado, se ocultan.
+body:has(#reply-control:not(.closed)) {
+  .navigation-controls,
+  #cj-cookie-reopen {
+    display: none !important;
+  }
+}
